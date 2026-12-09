@@ -1,10 +1,4 @@
-"""Command-line AI agent: coder + scraper + web interaction.
-
-Usage:
-    python agent.py                 # interactive; asks before risky actions
-    python agent.py --yes           # auto-approve risky actions (use with care)
-    python agent.py "your task"     # run one task and exit
-"""
+"""Command-line AI agent: coder + scraper + web interaction."""
 import argparse
 import json
 import os
@@ -12,7 +6,7 @@ import os
 import anthropic
 from dotenv import load_dotenv
 
-import tools
+import tool as tools
 
 load_dotenv()
 MODEL = os.getenv("AGENT_MODEL", "claude-sonnet-5-5")
@@ -29,14 +23,14 @@ SYSTEM = (
 )
 
 
-def approve(name: str, args: dict, auto: bool) -> bool:
-    if auto or name not in tools.RISKY:
+def approve(name: str, args: dict) -> bool:
+    if name not in tools.RISKY:
         return True
-    print(f"\n  ⚠ Agent wants to run {name}: {json.dumps(args)[:300]}")
+    print(f"\n  Action requires approval: {name}: {json.dumps(args)[:300]}")
     return input("  Allow? [y/N] ").strip().lower() == "y"
 
 
-def run_task(client, task: str, auto: bool) -> None:
+def run_task(client, task: str) -> None:
     messages = [{"role": "user", "content": task}]
     for step in range(1, MAX_STEPS + 1):
         resp = client.messages.create(
@@ -44,11 +38,9 @@ def run_task(client, task: str, auto: bool) -> None:
             tools=tools.SCHEMAS, messages=messages,
         )
         messages.append({"role": "assistant", "content": resp.content})
-
         for block in resp.content:
             if block.type == "text" and block.text.strip():
                 print(f"\n{block.text}")
-
         if resp.stop_reason != "tool_use":
             return
 
@@ -57,32 +49,33 @@ def run_task(client, task: str, auto: bool) -> None:
             if block.type != "tool_use":
                 continue
             print(f"\n[{step}] {block.name} {json.dumps(block.input)[:200]}")
-            if not approve(block.name, block.input, auto):
+            if block.name in tools.RISKY and not approve(block.name, block.input):
                 out, is_err = "User denied this action.", True
             else:
                 try:
                     out, is_err = tools.REGISTRY[block.name](**block.input), False
-                except Exception as e:  # report errors to the model so it can adapt
-                    out, is_err = f"Error: {e}", True
-            results.append({"type": "tool_result", "tool_use_id": block.id,
-                            "content": out, "is_error": is_err})
+                except Exception as exc:
+                    out, is_err = f"Error: {type(exc).__name__}: {exc}", True
+            results.append({
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": str(out),
+                "is_error": is_err,
+            })
         messages.append({"role": "user", "content": results})
     print(f"\nStopped: reached the {MAX_STEPS}-step limit.")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("task", nargs="?", help="Task to run (omit for interactive mode)")
-    ap.add_argument("--yes", action="store_true", help="auto-approve risky actions")
-    args = ap.parse_args()
-
+    parser = argparse.ArgumentParser()
+    parser.add_argument("task", nargs="?", help="Task to run (omit for interactive mode)")
+    args = parser.parse_args()
     if not os.getenv("ANTHROPIC_API_KEY"):
         raise SystemExit("Set ANTHROPIC_API_KEY in your .env file.")
     client = anthropic.Anthropic()
-
     try:
         if args.task:
-            run_task(client, args.task, args.yes)
+            run_task(client, args.task)
         else:
             print("Agent ready. Type a task, or 'exit' to quit.")
             while True:
@@ -90,11 +83,10 @@ def main() -> None:
                 if task.lower() in ("exit", "quit"):
                     break
                 if task:
-                    run_task(client, task, args.yes)
+                    run_task(client, task)
     finally:
         tools.close_browser()
 
 
 if __name__ == "__main__":
     main()
-  
