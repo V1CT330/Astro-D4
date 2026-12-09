@@ -24,7 +24,7 @@ import tool as tools
 MODEL = os.getenv("AGENT_MODEL", "claude-sonnet-5-5")
 MAX_STEPS = int(os.getenv("ASTRO_D4_MAX_STEPS", "12"))
 DB_PATH = Path(os.getenv("ASTRO_D4_DB_PATH", "astro_d4_tasks.sqlite3")).resolve()
-EXECUTOR = ThreadPoolExecutor(max_workers=max(1, int(os.getenv("ASTRO_D4_WORKERS", "2"))))
+EXECUTOR = ThreadPoolExecutor(max_workers=max(1, int(os.getenv("ASTRO_D4_WORKERS", "1"))))
 DB_LOCK = threading.Lock()
 
 SYSTEM = (
