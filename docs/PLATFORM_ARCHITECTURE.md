@@ -50,7 +50,7 @@ Required environment variables:
 Optional:
 - AGENT_MODEL (defaults to claude-sonnet-5-5)
 - ASTRO_D4_DB_PATH (defaults to astro_d4_tasks.sqlite3)
-- ASTRO_D4_WORKERS (defaults to 2)
+- ASTRO_D4_WORKERS (defaults to 1)
 - ASTRO_D4_MAX_STEPS (defaults to 12)
 
 ## Roadmap
